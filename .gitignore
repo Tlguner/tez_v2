@@ -61,3 +61,4 @@ results_dl/
 new_roc_result/
 roc_outputs/
 plots/
+*.docx

@@ -666,6 +666,17 @@ Figure~\ref{fig:tsne_ml_18k} displays the 2D t-Distributed Stochastic Neighbor E
 \subsubsection{Lexical Divergence in Word Clouds (Figure~\ref{fig:wordclouds_18k})}
 Figure~\ref{fig:wordclouds_18k} illustrates the comparative lexical distribution between phishing and safe emails. Phishing documents (Figure~\ref{fig:wc_phish_18k}) are heavily dominated by coercive action verbs, security impersonation tokens, and structural attack anchors, including \textit{``account''}, \textit{``verify''}, \textit{``security''}, \textit{``click''}, \textit{``login''}, \textit{``update''}, \textit{``access''}, and \textit{``$<$URL$>$''}. Conversely, legitimate emails (Figure~\ref{fig:wc_legit_18k}) display natural corporate and conversational vocabulary such as \textit{``meeting''}, \textit{``project''}, \textit{``attached''}, \textit{``thanks''}, \textit{``report''}, and \textit{``team''}. This striking lexical disparity validates why n-gram TF-IDF weighting provides such high discriminative power.
 
+%% ── ML 18k: Resource Utilization Profiling
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\columnwidth]{ml-images-18/model_resource_comparison.png}
+  \caption{Hardware resource profiling for classical ML models on Dataset~1 (18.6K): CPU utilization (left) and host memory (RAM) allocation (right).}
+  \label{fig:resource_ml_18k}
+\end{figure}
+
+\subsubsection{Computational Resource Profiling for Classical ML on Dataset 1 (Figure~\ref{fig:resource_ml_18k})}
+Figure~\ref{fig:resource_ml_18k} profiles CPU utilization and host memory (RAM) consumption across the classical machine learning algorithms on Dataset~1. Linear classifiers operating directly on sparse CSR representations exhibited minimal system footprint: Logistic Regression required only $0.66\,\text{s}$ and $212.8\,\text{MB}$ peak RAM ($75.1\%$ average CPU), while LinearSVC completed training in $0.42\,\text{s}$ using $239.2\,\text{MB}$ peak RAM ($53.9\%$ average CPU). MultinomialNB was the fastest model overall ($0.02\,\text{s}$, $176.7\,\text{MB}$ RAM). In contrast, \texttt{RandomForestClassifier} aggressively parallelized across all available CPU threads ($2,254.9\%$ average CPU, peaking at $3,125.0\%$) to complete in $1.96\,\text{s}$. GaussianNB ($2,953.6\,\text{MB}$ peak RAM) and \texttt{auto\_model} (HistGradientBoosting, $4,171.8\,\text{MB}$ peak RAM, $48.38\,\text{s}$) incurred substantial memory overhead due to intermediate dense matrix conversions and histogram binning structures over the 10,004-dimensional feature space.
+
 \FloatBarrier
 
 %% ── DL 18k: ROC + Confusion Matrix
@@ -709,7 +720,9 @@ Figure~\ref{fig:wordclouds_18k} illustrates the comparative lexical distribution
 \subsubsection{Deep Learning Visualizations on Dataset 1 (Figures~\ref{fig:vis_dl_18k} and \ref{fig:stability_resource_dl_18k})}
 Figure~\ref{fig:roc_dl_18k} and Figure~\ref{fig:cm_dl_18k} confirm that TextCNN and the agent's \texttt{auto\_model} maintain robust ROC trajectories, whereas baseline LSTM exhibits degraded sensitivity. 
 
-Figure~\ref{fig:seed_dl_18k} depicts accuracy distributions across five random seeds ($\mathcal{S}=\{0, 42, 100, 555, 2026\}$). To eliminate selection bias, the post-training validation suite dynamically isolates the top-4 highest-scoring candidate architectures from \texttt{auto\_ML\_results.json} (TextCNN, BiLSTM, CNN, GRU). Multi-kernel TextCNN exhibited near-perfect invariance to initialization with a mean accuracy of $\mathbf{98.89\% \pm 0.06\%}$, while BiLSTM achieved $98.25\% \pm 0.34\%$. Figure~\ref{fig:resource_dl_18k} quantifies training execution latency and memory footprints: 1D-CNN and TextCNN trained in only $3.75\,\text{s}$ and $4.26\,\text{s}$ under $1.5\,\text{GB}$ RAM, demonstrating exceptional lightweight efficiency.
+Figure~\ref{fig:seed_dl_18k} depicts accuracy distributions across five random seeds ($\mathcal{S}=\{0, 42, 100, 555, 2026\}$). To eliminate selection bias, the post-training validation suite dynamically isolates the top-4 highest-scoring candidate architectures from \texttt{auto\_ML\_results.json} (CNN, TextCNN, \texttt{auto\_model}, BiLSTM). 1D-CNN and Multi-kernel TextCNN exhibited exceptional invariance to initialization with mean accuracies of $\mathbf{96.75\% \pm 0.47\%}$ and $\mathbf{96.28\% \pm 0.44\%}$, respectively, while the autonomous agent's \texttt{auto\_model} achieved $96.22\% \pm 0.61\%$ and BiLSTM achieved $96.05\% \pm 0.23\%$.
+
+Figure~\ref{fig:resource_dl_18k} profiles the hardware execution metrics across all deep learning topologies on Dataset~1. Benefiting from PyTorch mini-batch streaming and direct GPU tensor offloading to the NVIDIA RTX 5070, host memory consumption remained tightly bounded across all architectures, ranging strictly from $1,343.4\,\text{MB}$ (LSTM) to $1,583.1\,\text{MB}$ (\texttt{auto\_model}). Parallel 1D convolutional extractors demonstrated rapid convergence, with Hybrid CNN-Dense converging in $3.13\,\text{s}$ ($1,510.6\,\text{MB}$ RAM), 1D-CNN in $3.75\,\text{s}$ ($1,504.0\,\text{MB}$ RAM), and TextCNN in $4.26\,\text{s}$ ($1,515.7\,\text{MB}$ RAM). In contrast, sequential recurrent topologies exhibited higher latency due to temporal backpropagation constraints (BiLSTM: $4.66\,\text{s}$; LSTM: $6.89\,\text{s}$). The agent-designed \texttt{auto\_model} required $19.28\,\text{s}$ owing to the quadratic complexity of multi-head self-attention matrices over sequence tokens. Across all deep learning runs, CPU utilization averaged $1,470\%-1,570\%$ (peaking at $1,738\%$ across multi-threaded PyTorch DataLoader workers), verifying efficient host-to-device asynchronous streaming.
 
 %% ── DL 18k: t-SNE + Wordclouds
 \begin{figure*}[!t]
@@ -729,6 +742,11 @@ Figure~\ref{fig:seed_dl_18k} depicts accuracy distributions across five random s
   \caption{Interpretability analysis for Deep Learning models on Dataset~1 (18.6K): dense sequence embeddings (left) and side-by-side token frequency distributions (right).}
   \label{fig:interp_dl_18k}
 \end{figure*}
+
+\subsubsection{Latent Manifold Representation and Lexical Interpretability (Figure~\ref{fig:interp_dl_18k})}
+Figure~\ref{fig:tsne_dl_18k} projects the learned dense token sequence embeddings of Dataset~1 into two dimensions via t-SNE, providing geometric insight into the latent representation space constructed by the deep learning front-ends. In contrast to the sparse, linearly separable clusters of the classical ML feature space (Figure~\ref{fig:tsne_ml_18k}), the raw neural sequence embeddings form a continuous, intertwined spherical manifold centered at $(0,0)$. While legitimate emails (blue) populate the broader communicative manifold, phishing instances (red) exhibit localized density concentrations along non-linear radial boundaries and peripheral quadrants. The substantial topological entanglement observed in raw token space visually explains why linear hyperplanes cannot operate on unengineered text without convolutional or recurrent feature extractors: hierarchical architectures like 1D-CNN, TextCNN, and BiLSTM are essential to resolve non-linear contextual dependencies, mapping these intertwined sequences into robust classification decisions ($>96\%$ accuracy).
+
+Figure~\ref{fig:wc_dl_18k} complements this geometric view by contrasting the primary token distributions between both classes. Phishing emails (left) are heavily governed by structural click-through anchors and transactional lures, prominently featuring tokens such as \textit{``http''}, \textit{``www''}, \textit{``click''}, \textit{``order''}, \textit{``money''}, \textit{``free''}, \textit{``company''}, and coercive urgency cues like \textit{``time''}. Conversely, legitimate communications (right) reflect domain-authentic administrative and research exchanges, anchored by \textit{``paper''}, \textit{``language''}, \textit{``linguistic''}, \textit{``conference''}, \textit{``university''}, and \textit{``available''}. This marked lexical bifurcation demonstrates that the deep neural models base their decisions on authentic deceptive markers rather than learning spurious background noise.
 
 \FloatBarrier
 
@@ -773,7 +791,7 @@ Stacked LSTM                                & 55.26          & 53.78          & 
 \subsubsection{Dataset Scaling Impact ($18.6\text{K} \rightarrow 82.5\text{K}$)}
 Expanding training volume by $+342\%$ produced transformative improvements across deep learning topologies:
 \begin{itemize}
-    \item \textbf{Deep Learning Breakthrough:} TextCNN surged from $96.03\%$ to \textbf{$98.91\%$ accuracy}, while standard 1D-CNN achieved an unprecedented \textbf{$99.52\%$ Recall} (intercepting $9{,}952$ out of every $10{,}000$ phishing attempts). Large-scale data provided sufficient supervision for dense word embedding layers to learn nuanced syntactic threat patterns.
+    \item \textbf{Deep Learning Breakthrough:} TextCNN surged from $95.87\%$ (on Dataset~1) to \textbf{$98.90\%$ accuracy} and \textbf{$98.94\%$ F1-score}, while standard 1D-CNN achieved an exceptional \textbf{$99.02\%$ Precision} alongside \textbf{$98.66\%$ Recall}. Large-scale data provided sufficient supervision for dense word embedding layers to learn nuanced syntactic threat patterns.
     \item \textbf{Linear ML Scalability:} LinearSVC scaled seamlessly to \textbf{$98.90\%$ accuracy} in only $2.10\,\text{s}$, proving that high-dimensional hybrid feature extraction allows linear algorithms to match deep networks without requiring GPU accelerators.
 \end{itemize}
 
@@ -842,6 +860,23 @@ To peer into the decision logic of the agent-synthesized \texttt{auto\_model}, w
     \item Conversely, corporate tokens like \textit{``meeting''}, \textit{``attached''}, and \textit{``thanks''} exerted strong negative Shapley forces ($-1.5$ to $-2.8$), correctly pulling predictions toward class $0$ (Legitimate).
 \end{itemize}
 
+%% ── ML 82k: Resource Utilization Profiling
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\columnwidth]{ml-images-82/model_resource_comparison.png}
+  \caption{Hardware resource profiling for classical ML models on Dataset~2 (82.5K): CPU utilization (left) and host memory (RAM) allocation (right).}
+  \label{fig:resource_ml_82k}
+\end{figure}
+
+\subsubsection{Computational Resource Profiling for Classical ML on Dataset 2 (Figure~\ref{fig:resource_ml_82k})}
+Figure~\ref{fig:resource_ml_82k} profiles hardware resource consumption when scaling classical machine learning pipelines to $82,486$ instances across the $10,004$-dimensional feature space:
+\begin{itemize}
+    \item \textbf{Ultra-Efficient Sparse In-Memory Execution:} Logistic Regression demonstrated outstanding memory economy, requiring merely $333.1\,\text{MB}$ peak RAM ($328.0\,\text{MB}$ average) and converging in $3.82\,\text{s}$ on CPU ($94.8\%$ average CPU utilization). Because it operates strictly over Compressed Sparse Row (CSR) matrices without expanding zero-valued entries, its memory footprint remains bounded even as instance count grows by $+342\%$.
+    \item \textbf{High-Speed Dual Coordinate Optimization:} LinearSVC achieved the fastest training convergence among competitive models, taking only $\mathbf{2.10\,\text{s}}$ on CPU ($89.7\%$ average CPU). Its peak memory reached $6,652.9\,\text{MB}$ ($6,643.5\,\text{MB}$ average) due to the active-set caching mechanism in \texttt{liblinear}'s dual coordinate descent solver, which maintains projection vectors for fast gradient steps over $65,988$ training vectors.
+    \item \textbf{Full Multi-Threaded CPU Saturation:} \texttt{RandomForest} achieved comprehensive CPU saturation, averaging $2,317.5\%$ CPU utilization and peaking at $3,024.9\%$ across all available physical and logical cores, completing $100$ tree estimators in $4.70\,\text{s}$ with $6,725.5\,\text{MB}$ RAM.
+    \item \textbf{Memory Bottlenecks in Dense-Array Algorithms:} In sharp contrast, algorithms necessitating dense floating-point transformations suffered severe memory inflation. GaussianNB expanded the sparse $65,988 \times 10,004$ matrix into a full dense 2D array, consuming $\mathbf{11,562.7\,\text{MB}}$ peak RAM ($8,766.3\,\text{MB}$ average) simply to calculate per-class Gaussian likelihood parameters. Similarly, the agent-synthesized \texttt{auto\_model} (HistGradientBoosting) required $\mathbf{12,980.4\,\text{MB}}$ peak RAM and $82.26\,\text{s}$ to construct 256-bin integer histograms across approximately $660\times 10^6$ matrix entries.
+\end{itemize}
+
 \FloatBarrier
 
 %% ── DL 82k: ROC + Confusion Matrix
@@ -859,7 +894,7 @@ To peer into the decision logic of the agent-synthesized \texttt{auto\_model}, w
     \caption{Composite confusion matrices --- all DL models (Dataset~2, 82.5K).}
     \label{fig:cm_dl_82k}
   \end{subfigure}
-  \caption{DL benchmark visualizations on the 82.5K dataset. Multi-kernel TextCNN achieves an exceptional $98.91\%$ accuracy with near-perfect AUC ($0.999$).}
+  \caption{DL benchmark visualizations on the 82.5K dataset. Multi-kernel TextCNN achieves an exceptional $98.90\%$ accuracy with near-perfect AUC ($0.9992$).}
   \label{fig:vis_dl_82k}
 \end{figure*}
 
@@ -883,9 +918,18 @@ To peer into the decision logic of the agent-synthesized \texttt{auto\_model}, w
 \end{figure*}
 
 \subsubsection{Deep Learning Visualizations and Stability on Dataset 2 (Figures~\ref{fig:vis_dl_82k} and \ref{fig:stability_resource_dl_82k})}
-Figure~\ref{fig:roc_dl_82k} and Figure~\ref{fig:cm_dl_82k} display the evaluation curves for the scaled $82.5\text{K}$ corpus. Multi-kernel TextCNN achieved near-perfect discrimination ($AUC = 0.9992$, $98.90\%$ accuracy) with only $177$ false positives and $88$ false negatives across $16,498$ holdout test samples.
+Figure~\ref{fig:roc_dl_82k} and Figure~\ref{fig:cm_dl_82k} display the evaluation curves for the scaled $82.5\text{K}$ corpus. Multi-kernel TextCNN achieved near-perfect discrimination ($AUC = 0.9992$, $98.90\%$ accuracy) with only $89$ false positives and $92$ false negatives (totaling just $181$ misclassifications across $16,498$ holdout test samples). Similarly, classical LinearSVC exhibited $94$ false positives and $87$ false negatives ($98.90\%$ accuracy, $98.99\%$ recall).
 
-Figure~\ref{fig:seed_dl_82k} illustrates the multi-seed stability distribution across five stochastic initializations ($\mathcal{S}=\{0, 42, 100, 555, 2026\}$). The post-training evaluation suite dynamically isolated the top-4 candidate architectures (TextCNN, BiLSTM, GRU, CNN) from \texttt{auto\_ML\_results.json}. TextCNN demonstrated industry-grade robustness with a tight confidence interval of $\mathbf{98.87\% \pm 0.09\%}$, while BiLSTM achieved $\mathbf{98.35\% \pm 0.13\%}$. Furthermore, McNemar's statistical significance tests confirmed that the superior accuracy of TextCNN over baseline recurrent models is statistically significant ($p < 10^{-100}$). Figure~\ref{fig:resource_dl_82k} profiles the hardware execution metrics: TextCNN trained in $35.32\,\text{s}$ on the RTX 5070 GPU, while classical LinearSVC required only $2.10\,\text{s}$ on CPU.
+Figure~\ref{fig:seed_dl_82k} illustrates the multi-seed stability distribution across five stochastic initializations ($\mathcal{S}=\{0, 42, 100, 555, 2026\}$). The post-training evaluation suite dynamically isolated the top-4 candidate architectures (TextCNN, 1D-CNN, Hybrid CNN, and BiLSTM) from \texttt{auto\_ML\_results.json}. TextCNN demonstrated industry-grade robustness with an ultra-tight confidence interval of $\mathbf{98.82\% \pm 0.05\%}$, 1D-CNN achieved $\mathbf{98.66\% \pm 0.05\%}$, and Hybrid CNN achieved $\mathbf{98.40\% \pm 0.05\%}$, while BiLSTM achieved $\mathbf{98.10\% \pm 0.20\%}$. Furthermore, McNemar's statistical significance tests confirmed that the superior accuracy of TextCNN over baseline recurrent models is statistically significant ($p < 10^{-100}$).
+
+\subsubsection{Computational Resource Profiling for Deep Learning on Dataset 2 (Figure~\ref{fig:resource_dl_82k})}
+Figure~\ref{fig:resource_dl_82k} profiles hardware execution metrics across all deep learning topologies on the scaled $82.5\text{K}$ dataset:
+\begin{itemize}
+    \item \textbf{Controlled Host Memory Footprint via GPU Offloading:} Unlike classical algorithms that suffered memory inflation up to $13\,\text{GB}$, all deep learning architectures maintained a remarkably stable host RAM profile between $1,618.5\,\text{MB}$ (LSTM) and $1,844.7\,\text{MB}$ (\texttt{auto\_model}). Because integer sequence tokens ($L=256$) are streamed in mini-batches directly into the $12\,\text{GB}$ VRAM of the NVIDIA RTX 5070, host memory was decoupled from corpus size ($+342\%$ dataset increase yielded only a $+16\%$ increase in host RAM).
+    \item \textbf{Convolutional Latency Superiority:} Multi-kernel TextCNN achieved an optimal convergence trade-off, reaching $98.90\%$ test accuracy in $\mathbf{35.32\,\text{s}}$ with $1,767.5\,\text{MB}$ RAM and $1.84\,\text{GB}$ GPU VRAM. Lightweight 1D-CNN and Hybrid CNN-Dense converged even faster, requiring only $17.65\,\text{s}$ and $12.15\,\text{s}$, respectively.
+    \item \textbf{Computational Overhead of Multi-Head Self-Attention:} The autonomous agent's synthesized \texttt{auto\_model} (BiGRU + Multi-Head Self-Attention) demanded $133.34\,\text{s}$ training time and $1,844.7\,\text{MB}$ peak RAM. This $3.8\times$ latency increase over TextCNN stems from the quadratic complexity $\mathcal{O}(L^2 \cdot d)$ of calculating scaled dot-product attention maps across multiple attention heads for every forward-backward pass.
+    \item \textbf{Asynchronous Worker Orchestration:} Across all deep learning topologies, host CPU utilization registered at $1,529\%-1,582\%$ average ($1,738\%$ peak), indicating continuous saturation of PyTorch multi-worker data loaders to prevent GPU tensor starvation.
+\end{itemize}
 
 %% ── DL 82k: Calibration + t-SNE
 \begin{figure*}[!t]
@@ -943,8 +987,8 @@ To benchmark our agent-designed architectures against established transfer learn
 \textbf{Model} & \textbf{Acc (\%)} & \textbf{Rec (\%)} & \textbf{F1 (\%)} & \textbf{Time (s)} & \textbf{Size} \\
 \midrule
 DistilBERT (66M)        & \textbf{99.32} & \textbf{99.30} & \textbf{99.35} & 482.93         & 255.45\,MB \\
-\textbf{TextCNN (DL)}   & 98.91          & 98.97          & 98.95          & \textbf{28.44} & \textbf{7.71\,MB} \\
-auto\_model (BiGRU+Attn)& 98.58          & 98.47          & 98.63          & 68.71          & 7.90\,MB \\
+\textbf{TextCNN (DL)}   & 98.90          & 98.93          & 98.94          & \textbf{35.32} & \textbf{8.08\,MB} \\
+auto\_model (BiGRU+Attn)& 98.51          & 98.72          & 98.57          & 133.34         & 9.16\,MB \\
 \textbf{LinearSVC (ML)} & 98.90          & 98.99          & 98.95          & \textbf{2.10}  & \textbf{0.08\,MB} \\
 \bottomrule
 \end{tabular}}
@@ -960,8 +1004,8 @@ auto\_model (BiGRU+Attn)& 98.58          & 98.47          & 98.63          & 68.
 \subsubsection{Key Empirical Takeaways}
 \begin{enumerate}
     \item \textbf{High Transformer Generalization:} The pre-trained $66\text{M}$-parameter DistilBERT achieved $99.32\%$ accuracy and $99.30\%$ recall on the test set, demonstrating the semantic power of deep contextual self-attention over raw email sequences.
-    \item \textbf{Exponential Speedup of Autonomous Architectures:} Autonomous TextCNN trained \textbf{$17.0\times$ faster} ($28.44\,\text{s}$ vs $482.93\,\text{s}$), while classical LinearSVC trained \textbf{$230\times$ faster} ($2.10\,\text{s}$) while retaining $>98.9\%$ accuracy.
-    \item \textbf{Extreme Lightweight Storage and Inference:} TextCNN is \textbf{$33.1\times$ lighter} ($7.71\,\text{MB}$ vs $255.45\,\text{MB}$) and LinearSVC is \textbf{$3,193\times$ lighter} ($0.08\,\text{MB}$), proving that agentic lightweight models provide viable real-time edge security without demanding gigabytes of dedicated GPU memory ($4.17\,\text{GB}$ VRAM required by DistilBERT).
+    \item \textbf{Exponential Speedup of Autonomous Architectures:} Autonomous TextCNN trained \textbf{$13.7\times$ faster} ($35.32\,\text{s}$ vs $482.93\,\text{s}$), while classical LinearSVC trained \textbf{$230\times$ faster} ($2.10\,\text{s}$) while retaining $>98.9\%$ accuracy.
+    \item \textbf{Extreme Lightweight Storage and Inference:} TextCNN is \textbf{$31.6\times$ lighter} ($8.08\,\text{MB}$ vs $255.45\,\text{MB}$) and LinearSVC is \textbf{$3,193\times$ lighter} ($0.08\,\text{MB}$), proving that agentic lightweight models provide viable real-time edge security without demanding gigabytes of dedicated GPU memory ($4.17\,\text{GB}$ VRAM required by DistilBERT).
 \end{enumerate}
 
 %%--------------------------------------------------------------------------
@@ -1009,10 +1053,10 @@ To quantify model sensitivity against weight initialization and batch ordering v
 \toprule
 \textbf{Model Topology} & \textbf{Mean Acc (\%)} & \textbf{Mean F1 (\%)} & \textbf{Std Dev ($\sigma$)} \\
 \midrule
-\textbf{TextCNN}  & \textbf{98.87 $\pm$ 0.09} & \textbf{98.92 $\pm$ 0.08} & \textbf{0.0009 (Ultra-Stable)} \\
-BiLSTM            & 98.35 $\pm$ 0.13          & 98.42 $\pm$ 0.12          & 0.0013 (High Stability) \\
-auto\_model       & 98.51 $\pm$ 0.14          & 98.57 $\pm$ 0.14          & 0.0014 (High Stability) \\
-Hybrid            & 98.18 $\pm$ 0.08          & 98.25 $\pm$ 0.08          & 0.0008 (Ultra-Stable) \\
+\textbf{TextCNN}  & \textbf{98.82 $\pm$ 0.05} & \textbf{98.86 $\pm$ 0.05} & \textbf{0.0005 (Ultra-Stable)} \\
+CNN               & 98.66 $\pm$ 0.05          & 98.71 $\pm$ 0.05          & 0.0005 (Ultra-Stable) \\
+Hybrid            & 98.40 $\pm$ 0.05          & 98.46 $\pm$ 0.05          & 0.0005 (Ultra-Stable) \\
+BiLSTM            & 98.10 $\pm$ 0.20          & 98.17 $\pm$ 0.20          & 0.0020 (High Stability) \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -1020,11 +1064,11 @@ Hybrid            & 98.18 $\pm$ 0.08          & 98.25 $\pm$ 0.08          & 0.00
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\columnwidth]{dl-image-82/seed_stability_comparison.png}
-  \caption{Five-seed accuracy distribution for DL models on Dataset~2 (82.5K). TextCNN achieves the lowest variance ($\sigma = 0.09\%$).}
+  \caption{Five-seed accuracy distribution for DL models on Dataset~2 (82.5K). TextCNN and 1D-CNN achieve the lowest variance ($\sigma = 0.05\%$).}
   \label{fig:seed_stability}
 \end{figure}
 
-TextCNN and \texttt{auto\_model} exhibited outstanding empirical reproducibility ($\sigma \le 0.14\%$), validating that multi-kernel convolutional feature extractors provide exceptional resistance to stochastic initialization noise.
+TextCNN, 1D-CNN, and Hybrid CNN exhibited outstanding empirical reproducibility ($\sigma = 0.05\%$), validating that convolutional feature extractors provide exceptional resistance to stochastic initialization noise.
 
 %%--------------------------------------------------------------------------
 \subsection{Cross-Dataset Generalization \& Domain Shift ($D1 \leftrightarrow D2$)}
@@ -1032,8 +1076,8 @@ TextCNN and \texttt{auto\_model} exhibited outstanding empirical reproducibility
 %%--------------------------------------------------------------------------
 To assess out-of-distribution generalization, models trained on Dataset 1 were evaluated directly on Dataset 2, and vice-versa, with zero fine-tuning:
 \begin{itemize}
-    \item \textbf{Forward Transfer ($D1 \rightarrow D2$):} Models trained on the $18.6\text{K}$ corpus achieved $59.24\%$ accuracy (Hybrid) and $57.30\%$ (GRU) when tested on the $82.5\text{K}$ test distribution.
-    \item \textbf{Reverse Transfer ($D2 \rightarrow D1$):} Models trained on the rich $82.5\text{K}$ corpus achieved $63.59\%$ accuracy (TextCNN) and $63.32\%$ (GRU) on the $18.6\text{K}$ test set.
+    \item \textbf{Forward Transfer ($D1 \rightarrow D2$):} Models trained on the moderate $18.6\text{K}$ corpus and tested directly on the $82.5\text{K}$ test distribution achieved $63.32\%$ accuracy ($61.90\%$ precision) with GRU, $62.87\%$ with LSTM, and $62.54\%$ with BiLSTM.
+    \item \textbf{Reverse Transfer ($D2 \rightarrow D1$):} Models trained on the aggregated $82.5\text{K}$ corpus and tested on the $18.6\text{K}$ benchmark achieved $59.24\%$ accuracy ($68.14\%$ precision, $50.88\%$ F1) with Hybrid CNN-Dense, $57.30\%$ with GRU, and $55.43\%$ with TextCNN.
 \end{itemize}
 
 This sharp performance drop underscores the acute vulnerability of static email classifiers to \textbf{Domain Shift}: syntactic styles and attack vectors evolve continuously, proving that autonomous pipelines with continuous self-healing retraining are essential for real-world cyber defense.
@@ -1042,12 +1086,18 @@ This sharp performance drop underscores the acute vulnerability of static email 
 \subsection{Resource Utilization Analysis}
 \label{subsec:resource_analysis}
 %%--------------------------------------------------------------------------
-Figure~\ref{fig:resource} visualizes multi-dimensional computational profiling. LinearSVC achieved the highest efficiency ($2.10\,\text{s}$ wall-clock time, $333\,\text{MB}$ RAM), while Stacked LSTM incurred the heaviest latency overhead ($54.39\,\text{s}$) with inferior accuracy.
+Figure~\ref{fig:resource} synthesizes the fundamental operational trade-offs between the champion classical ML model (\textbf{LinearSVC}) and the top deep learning architecture (\textbf{TextCNN}) on Dataset~2 (82.5K). Furthermore, when juxtaposed with the external $66\text{M}$-parameter DistilBERT transformer (Table~\ref{tab:external_baseline} and Figure~\ref{fig:distilbert_comparison}), our empirical profiling establishes three distinct deployment paradigms for production email security infrastructures:
+
+\begin{enumerate}
+    \item \textbf{Commodity CPU Tier (Classical Linear Classifiers):} LinearSVC trained on CPU in just $\mathbf{2.10\,\text{s}}$, achieving an extraordinary $\mathbf{16.8\times}$ speedup over GPU-accelerated TextCNN ($35.32\,\text{s}$) and a $\mathbf{230\times}$ speedup over DistilBERT ($482.93\,\text{s}$), while attaining statistical parity with deep models ($98.90\%$ accuracy, McNemar $p = 0.2790$). While LinearSVC required $6,652.9\,\text{MB}$ RAM during training due to support vector caching, Logistic Regression established an ultra-lean baseline ($333.1\,\text{MB}$ RAM, $3.82\,\text{s}$). Crucially, the serialized artifact footprint of LinearSVC is merely $\mathbf{0.08\,\text{MB}}$ ($3,193\times$ lighter than DistilBERT), making it the premier candidate for decentralized endpoint agents and edge mail appliances lacking dedicated hardware accelerators.
+    \item \textbf{Accelerated Edge Gateway Tier (Autonomous TextCNN):} TextCNN trained in $35.32\,\text{s}$ on the NVIDIA RTX 5070 GPU, while maintaining a host RAM ceiling of $1,767.5\,\text{MB}$, a GPU VRAM footprint of $1.84\,\text{GB}$, and a serialized weight footprint of $\mathbf{8.08\,\text{MB}}$ ($31.6\times$ lighter than DistilBERT). By offloading tensor convolutions to GPU cores, host system memory remains decoupled from dataset scale, making TextCNN ideal for on-premise enterprise mail transfer agents (MTAs) handling high-throughput corporate streams.
+    \item \textbf{High-Capacity Cloud Tier (Pre-Trained DistilBERT):} While fine-tuned DistilBERT attained the highest raw test accuracy ($99.32\%$, $99.30\%$ recall), its computational overhead is massive: $482.93\,\text{s}$ training time, $255.45\,\text{MB}$ disk storage, and over $4.17\,\text{GB}$ dedicated GPU VRAM. This makes large transformers impractical for real-time local gateway filtering or frequent on-device retraining under resource constraints.
+\end{enumerate}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\columnwidth]{dl-image-82/model_resource_comparison.png}
-  \caption{Multi-dimensional resource comparison: training latency, peak RAM, CPU utilization, and VRAM across all models on Dataset~2 (82.5K).}
+  \includegraphics[width=\columnwidth]{ml-images-82/ml_vs_dl_resources.png}
+  \caption{Headline hardware trade-offs on Dataset~2 (82.5K): Training time convergence (left: $2.1\,\text{s}$ vs.\ $35.3\,\text{s}$) and maximum memory consumption (right: $6,652.9\,\text{MB}$ vs.\ $1,767.5\,\text{MB}$) between LinearSVC (ML) and TextCNN (DL).}
   \label{fig:resource}
 \end{figure}
 
@@ -1080,7 +1130,7 @@ From an applied systems engineering perspective, computational efficiency and me
 The three-tiered self-healing execution loop proved essential in maintaining end-to-end autonomy across hundreds of experimental runs. By capturing stderr exception logs, synthesizing unified \texttt{diff} patches, and falling back to full-script rewrites only when necessary, the agent resolved syntax anomalies, tensor dimension discrepancies, and library API deprecations with zero human intervention. Immutable logging in \texttt{healing\_log.jsonl} provides a transparent, verifiable audit trail of all code transformations, validating the viability of LLM-orchestrated autonomous scientific experimentation.
 
 \subsection{The Challenge of Domain Shift in Adversarial Cyber Streams}
-Cross-dataset evaluation ($D1 \leftrightarrow D2$) revealed a notable performance drop (accuracy decreasing from $\sim 98.9\%$ to $\sim 63.6\%$), underscoring the severity of \textbf{Domain Shift} in adversarial environments. Phishing campaigns rapidly mutate linguistic syntax, brand impersonations, and evasion tactics over time. Static offline models inevitably degrade when exposed to out-of-distribution threats. This phenomenon strongly motivates the deployment of autonomous agentic pipelines capable of continuous online retraining, active prompt adaptation, and automated feature recalibration.
+Cross-dataset evaluation ($D1 \leftrightarrow D2$) revealed a notable performance drop (accuracy decreasing from $\sim 98.9\%$ to $55.4\%$--$63.3\%$), underscoring the severity of \textbf{Domain Shift} in adversarial environments. Phishing campaigns rapidly mutate linguistic syntax, brand impersonations, and evasion tactics over time. Static offline models inevitably degrade when exposed to out-of-distribution threats. This phenomenon strongly motivates the deployment of autonomous agentic pipelines capable of continuous online retraining, active prompt adaptation, and automated feature recalibration.
 
 \FloatBarrier
 
@@ -1095,7 +1145,7 @@ Key contributions and empirical conclusions include:
 \begin{enumerate}
     \item \textbf{Autonomous Pipeline Orchestration:} The Gemini-driven MCP server autonomously managed end-to-end machine learning and deep learning workflows across dual benchmark datasets ($18.6\text{K}$ and $82.5\text{K}$ samples), successfully self-correcting runtime script exceptions.
     \item \textbf{Empirical Benchmark Competitiveness:} On the large-scale $82.5\text{K}$ corpus, \textbf{LinearSVC} ($98.90\%$ accuracy, $98.99\%$ recall, $2.10\text{s}$ training) and \textbf{TextCNN} ($98.90\%$ accuracy, $98.93\%$ recall, $35.32\text{s}$ training) demonstrated near-parity with a fine-tuned $66\text{M}$-parameter DistilBERT transformer ($99.32\%$ accuracy, $99.30\%$ recall, $482.93\text{s}$ training) while operating up to $230\times$ faster and requiring thousands of times less storage.
-    \item \textbf{Statistical and Seed Robustness:} McNemar chi-square testing confirmed statistical equivalence between engineered linear ML and deep learning ($p = 0.2790$), while 5-seed variance analysis demonstrated exceptional stability ($\sigma = 0.0009$ for TextCNN).
+    \item \textbf{Statistical and Seed Robustness:} McNemar chi-square testing confirmed statistical equivalence between engineered linear ML and deep learning ($p = 0.2790$), while 5-seed variance analysis demonstrated exceptional stability ($\sigma = 0.0005$ for TextCNN, CNN, and Hybrid).
     \item \textbf{Interpretability and Explainability:} t-SNE projections and SHAP analyses illuminated key social engineering tokens (\textit{``verify''}, \textit{``account''}, \textit{``suspended''}, \textit{``$<$URL$>$''}) governing classification decisions.
 \end{enumerate}
 

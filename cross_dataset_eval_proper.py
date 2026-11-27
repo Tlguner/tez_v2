@@ -39,7 +39,7 @@ device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 print(f"[INFO] PyTorch Device: {device} ({torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU'})", flush=True)
 
 # Dataset Directories
-DL_82K_DIR = os.path.join(REPO_DIR, "thesis_pipeline", "DL", "runs", "run_2026-08-05_18-37-42")
+DL_82K_DIR = os.path.join(REPO_DIR, "thesis_pipeline", "DL", "runs", "run_2026-08-19_14-03-50")
 DL_18K_DIR = os.path.join(REPO_DIR, "thesis_pipeline", "DL", "runs", "run_2026-08-19_13-34-57")
 ML_82K_DIR = os.path.join(REPO_DIR, "thesis_pipeline", "ML", "runs", "run_2026-08-13_16-34-25")
 ML_18K_DIR = os.path.join(REPO_DIR, "thesis_pipeline", "ML", "runs", "run_2026-08-13_10-50-39")
@@ -173,7 +173,7 @@ dir_a_sim_stats = {
 }
 print(f" [Direction A: D2 Train -> D1 Test] Near-dup (>=0.80): {dir_a_sim_stats['near_duplicates_cos80_count']} ({dir_a_sim_stats['near_duplicates_cos80_pct']}%) | Truly novel (<0.50): {dir_a_sim_stats['truly_novel_cos_lt50_count']} ({dir_a_sim_stats['truly_novel_cos_lt50_pct']}%)", flush=True)
 
-# Direction B (DL): Target Test = D2 Test (te_dl_82k, N=16497) vs Source Train = D1 Train (tr_dl_18k, N=14907)
+# Direction B (DL): Target Test = D2 Test (te_dl_82k, N=16498) vs Source Train = D1 Train (tr_dl_18k, N=14907)
 texts_b_dl = list(te_dl_82k['text'].astype(str)) + list(tr_dl_18k['text'].astype(str))
 X_b_dl = sim_vec.fit_transform(texts_b_dl)
 X_te2_dl = X_b_dl[:len(te_dl_82k)]
@@ -218,7 +218,7 @@ for i in range(0, X_te2_ml.shape[0], chunk_size):
 mask_ml_te2_near80 = (max_sim_te2_ml >= 0.80)
 mask_ml_te2_novel50 = (max_sim_te2_ml < 0.50)
 assert len(mask_ml_te2_near80) == len(te_ml_82k) == 16498, "FATAL: ML Direction B mask length mismatch!"
-assert len(mask_te2_near80) == len(te_dl_82k) == 16497, "FATAL: DL Direction B mask length mismatch!"
+assert len(mask_te2_near80) == len(te_dl_82k) == 16498, "FATAL: DL Direction B mask length mismatch!"
 assert len(mask_te1_near80) == len(te_dl_18k) == 3727, "FATAL: D1 mask length mismatch!"
 
 # ==========================================
@@ -341,7 +341,7 @@ report = {
             "d1_test_samples": len(te_dl_18k),
             "d2_test_samples_dl": len(te_dl_82k),
             "d2_test_samples_ml": len(te_ml_82k),
-            "note": "ML test split contains 16,498 samples (N=82,486 total) and DL test split contains 16,497 samples (N=82,485 total). Both pipelines use independent stratified splits and independent similarity masks."
+            "note": "Both ML and DL pipelines on Dataset 2 use stratified holdout test splits of N = 16,498 (total corpus N = 82,486)."
         },
         "reconstruction_assert_dl_d2": True,
         "reconstruction_assert_dl_d1": True,
@@ -370,29 +370,35 @@ report = {
 
 # Shared PyTorch Forward Function
 def forward_pytorch(m, bx):
-    if hasattr(m, 'conv3') and hasattr(m, 'conv4') and hasattr(m, 'conv5'):
-        emb = m.embedding(bx).transpose(1, 2)
-        c3 = m.pool(torch.relu(m.conv3(emb))).squeeze(-1)
-        c4 = m.pool(torch.relu(m.conv4(emb))).squeeze(-1)
-        c5 = m.pool(torch.relu(m.conv5(emb))).squeeze(-1)
-        cat = torch.cat([c3, c4, c5], dim=1)
-        return m.sigmoid(m.fc(m.dropout(cat)))
-    elif hasattr(m, 'attn'):
-        x = m.embedding(bx)
-        gru_out, _ = m.gru(x)
-        attn_out, _ = m.attn(gru_out, gru_out, gru_out)
-        attn_out = attn_out.transpose(1, 2)
-        pooled = m.pool(attn_out).squeeze(-1)
-        dense = m.relu(m.fc1(pooled))
-        dense = m.dropout(dense)
-        return m.sigmoid(m.fc2(dense))
-    elif hasattr(m, 'conv') and hasattr(m, 'lstm') and not hasattr(m, 'conv3'):
-        x = torch.relu(m.conv(m.embedding(bx).transpose(1, 2)))
-        p = m.pool(x).transpose(1, 2)
-        out, (hn, cn) = m.lstm(p)
-        return m.sigmoid(m.fc(m.dropout(hn[-1])))
-    else:
+    try:
         return m(bx)
+    except Exception:
+        if hasattr(m, 'conv3') and hasattr(m, 'conv4') and hasattr(m, 'conv5'):
+            emb = m.embedding(bx).transpose(1, 2)
+            c3 = m.pool(torch.relu(m.conv3(emb))).squeeze(-1)
+            c4 = m.pool(torch.relu(m.conv4(emb))).squeeze(-1)
+            c5 = m.pool(torch.relu(m.conv5(emb))).squeeze(-1)
+            cat = torch.cat([c3, c4, c5], dim=1)
+            return m.sigmoid(m.fc(m.dropout(cat)))
+        elif hasattr(m, 'attn'):
+            x = m.embedding(bx)
+            gru_out, _ = m.gru(x)
+            attn_out, _ = m.attn(gru_out, gru_out, gru_out)
+            attn_out = attn_out.transpose(1, 2)
+            p_layer = m.pool if hasattr(m, 'pool') else getattr(m, 'adaptive_pool', None)
+            if p_layer is None:
+                p_layer = nn.AdaptiveMaxPool1d(1)
+            pooled = p_layer(attn_out).squeeze(-1)
+            dense = m.relu(m.fc1(pooled))
+            dense = m.dropout(dense)
+            return m.sigmoid(m.fc2(dense))
+        elif hasattr(m, 'conv') and hasattr(m, 'lstm') and not hasattr(m, 'conv3'):
+            x = torch.relu(m.conv(m.embedding(bx).transpose(1, 2)))
+            p_layer = m.pool if hasattr(m, 'pool') else getattr(m, 'maxpool', None)
+            p = p_layer(x).transpose(1, 2)
+            out, (hn, cn) = m.lstm(p)
+            return m.sigmoid(m.fc(m.dropout(hn[-1])))
+        raise
 
 def run_dl_pytorch_eval(m, X_arr, y_true):
     X_t = torch.tensor(X_arr, dtype=torch.long)
@@ -447,6 +453,16 @@ for m_key, m_file in dl_models:
             model.relu = nn.ReLU()
             
         in_domain = run_dl_pytorch_eval(model, saved_x_dl_82k, y_dl_82k.values)
+        # Safety check: Verify in-domain accuracy matches Table V
+        expected_table_v = {
+            "LSTM": 0.7809, "STACKED_LSTM": 0.5526, "BILSTM": 0.9812, "TEXT_CNN": 0.9890,
+            "CNN": 0.9879, "HYBRID": 0.9818, "AUTO_MODEL": 0.9851, "CNN_LSTM": 0.9747, "GRU": 0.9778
+        }
+        if m_key in expected_table_v:
+            assert abs(in_domain["accuracy"] - expected_table_v[m_key]) < 1e-4, (
+                f"FATAL: In-domain accuracy mismatch for {m_key}: got {in_domain['accuracy']}, "
+                f"expected {expected_table_v[m_key]} from Table V!"
+            )
         cross_domain = run_dl_pytorch_eval(model, X_18k_for_dl82k, y_dl_18k.values)
         delta_acc = round(cross_domain["accuracy"] - in_domain["accuracy"], 4)
         
@@ -501,7 +517,7 @@ for m_key, m_file in dl_models:
 # 6. EVALUATE DEEP LEARNING (DIRECTION B: D1 -> D2)
 # ==========================================
 print("\n" + "="*80, flush=True)
-print("DEEP LEARNING DIRECTION B: Trained on D1 (18.6K PyTorch) -> Evaluated on D2 (82.5K, 16,497 samples)", flush=True)
+print("DEEP LEARNING DIRECTION B: Trained on D1 (18.6K PyTorch) -> Evaluated on D2 (82.5K, 16,498 samples)", flush=True)
 print("="*80, flush=True)
 
 for m_key, m_file in dl_models:

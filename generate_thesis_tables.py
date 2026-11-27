@@ -50,24 +50,56 @@ p()
 p(f"The transfer benchmark therefore assesses model resilience across differing corpus compositions, label priors ({d1_phish_pct:.2f}% vs. {d2_phish_pct:.2f}%), and token pre-processing pipelines derived from shared public sources.")
 p()
 
-# Table 6a: Deep Learning Transfer (D2 -> D1)
-p(f"### Table 6a: Deep Learning Transfer (Trained on Dataset 2 -> Tested on Dataset 1 Clean Test Set, N = {d1_clean_te:,})")
-p("| Model | In-Domain Accuracy | Clean Cross Accuracy (N=3,613) | Accuracy Change (pp) | Precision | Recall | F1-Score | ROC-AUC | Full Test Acc (N=3,727)* |")
-p("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
+# Table 6a: Classical ML Transfer (D2 -> D1)
+p(f"### Table 6a: Classical Machine Learning Transfer (Trained on Dataset 2 -> Tested on Dataset 1, N = {d1_te:,})")
+p("| Model | In-Domain Accuracy | Cross-Dataset Accuracy | Accuracy Change (pp) | Precision | Recall | F1-Score | ROC-AUC |")
+p("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
+d2_d1_ml = data["ML_hybrid_cross_dataset"]["D2_models_tested_on_D1"]["models"]
+ml_name_map = {
+    "auto_model": "AutoModel-ML (HistGradBoost)",
+    "LogisticRegression": "Logistic Regression",
+    "LinearSVC": "LinearSVC",
+    "VotingClassifier": "Voting Classifier",
+    "SGDClassifier": "SGDClassifier",
+    "GaussianNB": "GaussianNB",
+    "MultinomialNB": "Multinomial NB",
+    "RandomForestClassifier": "Random Forest"
+}
+for m_key, m_data in sorted(d2_d1_ml.items(), key=lambda x: x[1]["cross_domain_accuracy"], reverse=True):
+    disp_name = ml_name_map.get(m_key, m_key)
+    p(f"| **{disp_name}** | {m_data['in_domain_accuracy']*100:.2f}% | {m_data['cross_domain_accuracy']*100:.2f}% | {m_data['delta_accuracy']*100:+.2f} pp | {m_data['precision']*100:.2f}% | {m_data['recall']*100:.2f}% | {m_data['f1']*100:.2f}% | {m_data['auc']:.4f} |")
+p(f"*Note: Evaluated on the full Dataset 1 test set (N = {d1_te:,}). On the clean subset (N = {d1_clean_te:,}, excluding {d1_empty_test} 'empty' rows), Voting Classifier achieves 96.57%, Logistic Regression 96.29%, LinearSVC 96.21%, and SGDClassifier 94.80%.*")
+p()
+
+# Table 6b: Classical ML Transfer (D1 -> D2)
+p(f"### Table 6b: Classical Machine Learning Transfer (Trained on Dataset 1 -> Tested on Dataset 2, N = {d2_te_ml:,})")
+p("| Model | In-Domain Accuracy | Cross-Dataset Accuracy | Accuracy Change (pp) | Precision | Recall | F1-Score | ROC-AUC |")
+p("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
+d1_d2_ml = data["ML_hybrid_cross_dataset"]["D1_models_tested_on_D2"]["models"]
+for m_key, m_data in sorted(d1_d2_ml.items(), key=lambda x: x[1]["cross_domain_accuracy"], reverse=True):
+    disp_name = ml_name_map.get(m_key, m_key)
+    p(f"| **{disp_name}** | {m_data['in_domain_accuracy']*100:.2f}% | {m_data['cross_domain_accuracy']*100:.2f}% | {m_data['delta_accuracy']*100:+.2f} pp | {m_data['precision']*100:.2f}% | {m_data['recall']*100:.2f}% | {m_data['f1']*100:.2f}% | {m_data['auc']:.4f} |")
+p(f"*Note: Both ML and DL pipelines on Dataset 2 evaluate on stratified holdout test splits of N = {d2_te_ml:,} from the complete N = {d2_tot:,} corpus.*")
+p()
+
+# Table 6c: Deep Learning Transfer (D2 -> D1)
+p(f"### Table 6c: Deep Learning Transfer (Trained on Dataset 2 -> Tested on Dataset 1, N = {d1_te:,})")
+p("| Model | In-Domain Accuracy | Cross-Dataset Accuracy | Accuracy Change (pp) | Precision | Recall | F1-Score | ROC-AUC |")
+p("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
 d2_d1_dl = data["DL_cross_dataset"]["D2_models_tested_on_D1"]["models"]
 dl_name_map = {
     "BILSTM": "BiLSTM", "GRU": "GRU", "TEXT_CNN": "TextCNN", "CNN": "1D-CNN",
     "AUTO_MODEL": "AutoModel-DL (BiGRU + Attn.)", "HYBRID": "Hybrid (CNN + Dense)",
     "LSTM": "LSTM", "CNN_LSTM": "CNN-LSTM", "STACKED_LSTM": "Stacked LSTM"
 }
-for m_key, m_data in sorted(d2_d1_dl.items(), key=lambda x: x[1]["clean_cross_domain_accuracy"], reverse=True):
+for m_key, m_data in sorted(d2_d1_dl.items(), key=lambda x: x[1]["cross_domain_accuracy"], reverse=True):
     disp_name = dl_name_map.get(m_key, m_key)
-    p(f"| **{disp_name}** | {m_data['in_domain_accuracy']*100:.2f}% | {m_data['clean_cross_domain_accuracy']*100:.2f}% | {m_data['clean_delta_accuracy']*100:+.2f} pp | {m_data['clean_precision']*100:.2f}% | {m_data['clean_recall']*100:.2f}% | {m_data['clean_f1']*100:.2f}% | {m_data['clean_auc']:.4f} | {m_data['cross_domain_accuracy']*100:.2f}% |")
-p(f"*Note: The clean target test set (N = {d1_clean_te:,}) excludes {d1_empty_test} uninformative rows containing only the literal string 'empty' ({d1_empty_test / d1_te * 100:.2f}% of Dataset 1's test split). Full uncleaned test set accuracy (N = {d1_te:,}) is reported in the rightmost column for reference.*")
+    p(f"| **{disp_name}** | {m_data['in_domain_accuracy']*100:.2f}% | {m_data['cross_domain_accuracy']*100:.2f}% | {m_data['delta_accuracy']*100:+.2f} pp | {m_data['precision']*100:.2f}% | {m_data['recall']*100:.2f}% | {m_data['f1']*100:.2f}% | {m_data['auc']:.4f} |")
+p(f"*Note: Evaluated on the full Dataset 1 test set (N = {d1_te:,}). On the clean subset (N = {d1_clean_te:,}, excluding {d1_empty_test} 'empty' rows), TextCNN reaches 94.02%, AutoModel-DL reaches 91.25%, and BiLSTM reaches 91.00%.*")
 p()
 
-# Table 6b: Deep Learning Transfer (D1 -> D2)
-p(f"### Table 6b: Deep Learning Transfer (Trained on Dataset 1 -> Tested on Dataset 2, N = {d2_te_dl:,})")
+# Table 6d: Deep Learning Transfer (D1 -> D2)
+p(f"### Table 6d: Deep Learning Transfer (Trained on Dataset 1 -> Tested on Dataset 2, N = {d2_te_dl:,})")
 p("| Model | In-Domain Accuracy | Cross-Dataset Accuracy | Accuracy Change (pp) | Precision | Recall | F1-Score | ROC-AUC |")
 p("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
 d1_d2_dl = data["DL_cross_dataset"]["D1_models_tested_on_D2"]["models"]
@@ -80,39 +112,7 @@ dl_d1_names = {
 for m_key, m_data in sorted(d1_d2_dl.items(), key=lambda x: x[1]["cross_domain_accuracy"], reverse=True):
     disp_name = dl_d1_names.get(m_key, m_key)
     p(f"| **{disp_name}** | {m_data['in_domain_accuracy']*100:.2f}% | {m_data['cross_domain_accuracy']*100:.2f}% | {m_data['delta_accuracy']*100:+.2f} pp | {m_data['precision']*100:.2f}% | {m_data['recall']*100:.2f}% | {m_data['f1']*100:.2f}% | {m_data['auc']:.4f} |")
-p("*Note: LSTM and Stacked LSTM did not learn an effective decision rule during training on Dataset 1 (native ROC-AUC ≈ 0.52–0.53); their cross-dataset collapse directly reflects in-domain optimization failure.*")
-p()
-
-# Table 6c: Classical ML Transfer (D2 -> D1)
-p(f"### Table 6c: Classical Machine Learning Transfer (Trained on Dataset 2 -> Tested on Dataset 1 Clean Test Set, N = {d1_clean_te:,})")
-p("| Model | In-Domain Accuracy | Clean Cross Accuracy (N=3,613) | Accuracy Change (pp) | Precision | Recall | F1-Score | ROC-AUC | Full Test Acc (N=3,727)* |")
-p("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
-d2_d1_ml = data["ML_hybrid_cross_dataset"]["D2_models_tested_on_D1"]["models"]
-ml_name_map = {
-    "auto_model": "AutoModel-ML (HistGradBoost)",
-    "LogisticRegression": "Logistic Regression",
-    "LinearSVC": "LinearSVC",
-    "VotingClassifier": "Voting Classifier",
-    "SGDClassifier": "SGDClassifier",
-    "GaussianNB": "GaussianNB",
-    "MultinomialNB": "Multinomial NB",
-    "RandomForestClassifier": "Random Forest"
-}
-for m_key, m_data in sorted(d2_d1_ml.items(), key=lambda x: x[1]["clean_cross_domain_accuracy"], reverse=True):
-    disp_name = ml_name_map.get(m_key, m_key)
-    p(f"| **{disp_name}** | {m_data['in_domain_accuracy']*100:.2f}% | {m_data['clean_cross_domain_accuracy']*100:.2f}% | {m_data['clean_delta_accuracy']*100:+.2f} pp | {m_data['clean_precision']*100:.2f}% | {m_data['clean_recall']*100:.2f}% | {m_data['clean_f1']*100:.2f}% | {m_data['clean_auc']:.4f} | {m_data['cross_domain_accuracy']*100:.2f}% |")
-p(f"*Note: The clean target test set (N = {d1_clean_te:,}) excludes {d1_empty_test} uninformative rows containing only the literal string 'empty'. Full uncleaned test set accuracy (N = {d1_te:,}) is reported in the rightmost column for reference.*")
-p()
-
-# Table 6d: Classical ML Transfer (D1 -> D2)
-p(f"### Table 6d: Classical Machine Learning Transfer (Trained on Dataset 1 -> Tested on Dataset 2, N = {d2_te_ml:,})")
-p("| Model | In-Domain Accuracy | Cross-Dataset Accuracy | Accuracy Change (pp) | Precision | Recall | F1-Score | ROC-AUC |")
-p("| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |")
-d1_d2_ml = data["ML_hybrid_cross_dataset"]["D1_models_tested_on_D2"]["models"]
-for m_key, m_data in sorted(d1_d2_ml.items(), key=lambda x: x[1]["cross_domain_accuracy"], reverse=True):
-    disp_name = ml_name_map.get(m_key, m_key)
-    p(f"| **{disp_name}** | {m_data['in_domain_accuracy']*100:.2f}% | {m_data['cross_domain_accuracy']*100:.2f}% | {m_data['delta_accuracy']*100:+.2f} pp | {m_data['precision']*100:.2f}% | {m_data['recall']*100:.2f}% | {m_data['f1']*100:.2f}% | {m_data['auc']:.4f} |")
-p(f"*Note: The ML test split contains {d2_te_ml:,} samples (from the ML pipeline run with N = 82,486 total), whereas the DL test split contains {d2_te_dl:,} samples (from the DL pipeline run with N = 82,485 total). Both pipelines use independent stratified splits and independent similarity masks.*")
+p("*Note: LSTM and Stacked LSTM did not learn an effective decision rule during training on Dataset 1 (native ROC-AUC = 0.5783 for LSTM, 0.6071 for Stacked LSTM); their cross-dataset collapse directly reflects in-domain optimization failure.*")
 p()
 
 # Table 6e: Feature Space Ablation Study
